@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>海洋保衛戰 - 環境教育遊戲</title>
+    <style>
+        :root {
+            --sea-blue: #0077be;
+            --sand: #f4d03f;
+        }
+        body {
+            margin: 0;
+            font-family: "Microsoft JhengHei", sans-serif;
+            background-color: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: linear-gradient(to bottom, #87CEEB, var(--sea-blue));
+            border: 5px solid #fff;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .item {
+            position: absolute;
+            cursor: pointer;
+            font-size: 40px;
+            user-select: none;
+            transition: transform 0.2s;
+        }
+        .item:hover { transform: scale(1.2); }
+        #msg-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            padding: 20px;
+            text-align: center;
+            border-radius: 15px;
+            display: block;
+            z-index: 100;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover { background: #2ecc71; }
+        #progress-bar {
+            width: 200px;
+            height: 20px;
+            background: #444;
+            border-radius: 10px;
+            margin-top: 5px;
+        }
+        #progress-fill {
+            width: 0%;
+            height: 100%;
+            background: #27ae60;
+            border-radius: 10px;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui-layer">
+        <div id="level-display">關卡: 1 - 陽光沙灘</div>
+        <div>清理進度:</div>
+        <div id="progress-bar"><div id="progress-fill"></div></div>
+    </div>
+
+    <div id="msg-box">
+        <h1 id="msg-title">海洋保衛戰</h1>
+        <p id="msg-text">點擊海洋垃圾來清理它們，保護海洋生物！</p>
+        <button onclick="startGame()">開始遊戲</button>
+    </div>
+
+    <div id="game-canvas"></div>
+</div>
+
+<script>
+    const levels = [
+        { name: "陽光沙灘", bg: "#87CEEB", trash: ["🧴", "🥤", "🥡"], life: ["🦀", "🐚"], target: 5 },
+        { name: "美麗珊瑚礁", bg: "#0077be", trash: ["🕸️", "🛍️", "🍼"], life: ["🐠", "🐡", "🐢"], target: 8 },
+        { name: "神祕深海", bg: "#001f3f", trash: ["🔋", "🥫", "🧊"], life: ["🦑", "🐙", "🦈"], target: 10 }
+    ];
+
+    let currentLevel = 0;
+    let score = 0;
+    let gameActive = false;
+    const canvas = document.getElementById('game-canvas');
+
+    function startGame() {
+        document.getElementById('msg-box').style.display = 'none';
+        score = 0;
+        gameActive = true;
+        loadLevel();
+    }
+
+    function loadLevel() {
+        canvas.innerHTML = '';
+        const level = levels[currentLevel];
+        document.getElementById('level-display').innerText = `關卡: ${currentLevel + 1} - ${level.name}`;
+        document.getElementById('game-container').style.background = level.bg;
+        updateProgress();
+        
+        spawnItems();
+    }
+
+    function spawnItems() {
+        if (!gameActive) return;
+        const level = levels[currentLevel];
+        
+        // 隨生產生垃圾或生物
+        const isTrash = Math.random() > 0.3;
+        const emoji = isTrash 
+            ? level.trash[Math.floor(Math.random() * level.trash.length)]
+            : level.life[Math.floor(Math.random() * level.life.length)];
+
+        const item = document.createElement('div');
+        item.className = 'item';
+        item.innerText = emoji;
+        item.style.left = Math.random() * 750 + 'px';
+        item.style.top = Math.random() * 500 + 'px';
+
+        item.onclick = () => {
+            if (isTrash) {
+                score++;
+                item.remove();
+                updateProgress();
+                if (score >= level.target) nextLevel();
+            } else {
+                gameOver("你不小心傷到了海洋生物！");
+            }
+        };
+
+        canvas.appendChild(item);
+
+        // 垃圾自動消失或移動
+        setTimeout(() => {
+            if (item.parentNode) {
+                item.remove();
+                if (gameActive) spawnItems();
+            }
+        }, 2000);
+    }
+
+    // 連續產生多個物件
+    setInterval(() => {
+        if (gameActive && canvas.childElementCount < 10) spawnItems();
+    }, 800);
+
+    function updateProgress() {
+        const percent = (score / levels[currentLevel].target) * 100;
+        document.getElementById('progress-fill').style.width = percent + '%';
+    }
+
+    function nextLevel() {
+        currentLevel++;
+        if (currentLevel < levels.length) {
+            gameActive = false;
+            showMessage(`過關！`, `你成功清理了${levels[currentLevel-1].name}。準備進入下一關！`, "下一關", () => {
+                score = 0;
+                gameActive = true;
+                loadLevel();
+            });
+        } else {
+            winGame();
+        }
+    }
+
+    function winGame() {
+        gameActive = false;
+        showMessage("英雄！", "你成功拯救了海洋生態！感謝你的努力。", "重新挑戰", () => location.reload());
+    }
+
+    function gameOver(reason) {
+        gameActive = false;
+        showMessage("遊戲結束", reason, "再試一次", () => location.reload());
+    }
+
+    function showMessage(title, text, btnText, action) {
+        const box = document.getElementById('msg-box');
+        document.getElementById('msg-title').innerText = title;
+        document.getElementById('msg-text').innerText = text;
+        const btn = box.querySelector('button');
+        btn.innerText = btnText;
+        btn.onclick = action;
+        box.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
